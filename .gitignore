@@ -1,0 +1,5 @@
+node_modules/
+.gallery-state/
+*.tmp-gallery
+.DS_Store
+Thumbs.db

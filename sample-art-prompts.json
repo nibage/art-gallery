@@ -1,0 +1,17 @@
+{
+  "tool": "Built-in image_gen.imagegen",
+  "prompts": [
+    {
+      "collection": "landscape",
+      "prompt": "Use case: stylized-concept. Asset type: sample artwork for an artist's online gallery. Primary request: a sweeping atmospheric painted landscape of a quiet alpine lake with towering layered mountain silhouettes and small pines, reflections and low mist. Style: cinematic fine-art digital painting, visible painterly texture, sophisticated muted sage, deep petrol, pale ivory light. Wide landscape composition. No text, logos, borders, watermark. Finished artwork fills frame."
+    },
+    {
+      "collection": "futuristic",
+      "prompt": "Use case: stylized-concept. Asset type: sample artwork for an artist's online gallery. Primary request: a monumental futuristic coastal city seen across dark water, sculptural brutalist towers with warm amber windows, a small moon and atmospheric teal mist. Style: cinematic concept painting with painterly texture, restrained teal and copper palette, contemplative mood. Wide landscape composition. No text, logos, borders, watermark. Finished artwork fills frame."
+    },
+    {
+      "collection": "concept art",
+      "prompt": "Use case: stylized-concept. Asset type: sample artwork for an artist's online gallery. Primary request: an enigmatic enormous weathered circular stone gateway on a windswept rocky plain, with a tiny cloaked traveler for scale, a warm luminous opening, clouds and diffuse dusk light. Style: detailed cinematic environment concept art with painterly texture, charcoal, mineral gray and muted warm gold. Wide landscape composition. No text, logos, borders, watermark. Finished artwork fills frame."
+    }
+  ]
+}

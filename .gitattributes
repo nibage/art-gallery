@@ -1,0 +1,14 @@
+* text=auto eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.cmd text eol=crlf
+*.jpg binary
+*.png binary
+*.mp4 binary
+*.ttf binary
+assets/fonts/* -whitespace
+art/_gallery/fonts/* -whitespace
