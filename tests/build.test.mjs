@@ -138,9 +138,47 @@ test('collection metadata controls titles, order, introduction and cover', async
   assert.match(home, /First intro\./);
 });
 
-test('watcher detects added folders and description edits without a manual build', {timeout:15000}, async t => {
+test('a top-level gallery uses its hidden settings and keeps build state with the gallery', async t => {
   const options = await fixture(t);
-  const child = spawn(process.execPath, [path.join(repository, 'tools/build.mjs'), '--watch', '--source', options.source], { stdio:['ignore','pipe','pipe'] });
+  const source = path.join(options.base, 'my gallery');
+  const configFile = await write(source, '.gallery/gallery.json', JSON.stringify({title:'Root gallery',headline:'At the top level'}));
+  await write(source, 'collection/1.webp');
+  await write(source, '.gallery/node_modules/engine/demo.jpg');
+  await write(source, 'node_modules/another-package/demo.jpg');
+  const publishTo = path.join(options.base, 'export');
+  const result = await build({...options, source, configFile, publishTo});
+  assert.equal(result.count, 1);
+  assert.equal(result.pages.length, 2);
+  assert.match(await fs.readFile(path.join(source, 'index.html'), 'utf8'), /<title>Root gallery<\/title>/);
+  await fs.access(path.join(source, '_gallery/style.css'));
+  assert.equal((await fs.readdir(path.join(source, '.gallery/.gallery-state'))).length, 1);
+  await assert.rejects(fs.access(path.join(options.project, '.gallery-state')));
+  await assert.rejects(fs.access(path.join(publishTo, '.gallery')));
+  await assert.rejects(fs.access(path.join(source, 'art')));
+  const before = await fingerprint(options.project, source, configFile);
+  await fs.appendFile(configFile, '\n ');
+  assert.notEqual(await fingerprint(options.project, source, configFile), before);
+});
+
+test('the preview serves a chosen gallery root', {timeout:10000}, async t => {
+  const options = await fixture(t);
+  await write(options.source, 'index.html', '<h1>Root preview</h1>');
+  await write(options.source, '.gallery/package.json', '{"private":true}');
+  const child = spawn(process.execPath, [path.join(repository, 'tools/preview.mjs'), '--source', options.source, '--port', '0'], {stdio:['ignore','pipe','pipe']});
+  t.after(() => child.kill());
+  let output=''; child.stdout.on('data', d=>output+=d); child.stderr.on('data', d=>output+=d);
+  const deadline=Date.now()+5000;
+  while(!output.includes('http://127.0.0.1:') && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,50));
+  const address=output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  assert(address, output);
+  assert.equal(await (await fetch(address)).text(), '<h1>Root preview</h1>');
+  assert.equal((await fetch(address+'/.gallery/package.json')).status, 404);
+});
+
+test('watcher detects added folders, descriptions and external site settings', {timeout:20000}, async t => {
+  const options = await fixture(t);
+  const configFile = await write(options.source, '.gallery/gallery.json', '{"title":"Original site"}');
+  const child = spawn(process.execPath, [path.join(repository, 'tools/build.mjs'), '--watch', '--source', options.source, '--config', configFile], { stdio:['ignore','pipe','pipe'] });
   let output = ''; child.stdout.on('data', d => output += d); child.stderr.on('data', d => output += d);
   t.after(() => child.kill());
   async function waitFor(check) {
@@ -154,4 +192,6 @@ test('watcher detects added folders and description edits without a manual build
   await waitFor(async () => (await fs.readFile(path.join(options.source, 'new folder/index.html'), 'utf8')).includes('Watch caption'));
   await write(options.source, 'new folder/description.txt', '"new image.jpg"\nChanged through watcher');
   await waitFor(async () => (await fs.readFile(path.join(options.source, 'new folder/index.html'), 'utf8')).includes('Changed through watcher'));
+  await fs.writeFile(configFile, '{"title":"Updated external settings"}');
+  await waitFor(async () => (await fs.readFile(path.join(options.source, 'index.html'), 'utf8')).includes('<title>Updated external settings</title>'));
 });

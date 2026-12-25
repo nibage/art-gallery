@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -54,7 +55,7 @@ async function scan(dir, parent = null) {
   const node = { dir, parent, config, title: config.title || label(path.basename(dir)), children: [], media: [] };
   const entries = (await fs.readdir(dir, { withFileTypes: true })).sort((a, b) => collator.compare(a.name, b.name));
   for (const entry of entries) {
-    if (entry.name.startsWith('.') || entry.name.startsWith('_') || entry.isSymbolicLink()) continue;
+    if (entry.name.startsWith('.') || entry.name.startsWith('_') || entry.name === 'node_modules' || entry.isSymbolicLink()) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) node.children.push(await scan(full, node));
     else if (entry.isFile()) {
@@ -148,9 +149,8 @@ async function copyChanged(source, target) {
   await fs.utimes(target, stat.atime, stat.mtime);
 }
 
-async function syncPublic(files, source, destination, project) {
+async function syncPublic(files, source, destination, project, stateDir) {
   if (isInside(source, destination) || isInside(destination, source) || isInside(destination, project)) throw new Error('The publish folder must be separate from the source art folder and must not contain the project.');
-  const stateDir = path.join(project, '.gallery-state');
   const stateFile = path.join(stateDir, `${createHash('sha256').update(destination).digest('hex')}.json`);
   const previous = await readJSON(stateFile, { files: [] });
   const targets = files.map(file => slash(path.relative(source, file)));
@@ -176,11 +176,12 @@ async function syncPublic(files, source, destination, project) {
   console.log(`Published ${targets.length} files to ${destination}`);
 }
 
-export async function build({ project = PROJECT, source = path.join(project, 'art'), publishTo } = {}) {
+export async function build({ project = PROJECT, source = path.join(project, 'art'), configFile = path.join(project, 'gallery.json'), publishTo } = {}) {
   project = path.resolve(project); source = path.resolve(source);
+  configFile = path.resolve(configFile);
   const rootStat = await fs.lstat(source);
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new Error('Source must be a real directory, not a symlink.');
-  const settings = { title: 'Elsewhere', eyebrow: 'An art journal', headline: 'A study in elsewhere.', introduction: 'A collection of images and moving pictures.', footer: 'An ongoing collection of imagined places.', language: 'en', ...validateConfig(await readJSON(path.join(project, 'gallery.json')), 'gallery.json') };
+  const settings = { title: 'Elsewhere', eyebrow: 'An art journal', headline: 'A study in elsewhere.', introduction: 'A collection of images and moving pictures.', footer: 'An ongoing collection of imagined places.', language: 'en', ...validateConfig(await readJSON(configFile), configFile) };
   const root = await scan(source); root.title = settings.title;
   const nodes = [];
   const visit = n => { nodes.push(n); n.children.forEach(visit); }; visit(root);
@@ -195,16 +196,16 @@ export async function build({ project = PROJECT, source = path.join(project, 'ar
   for (const asset of assets) await copyChanged(asset.from, asset.to);
   for (const page of pages) await atomicWrite(page.file, page.html);
   const publicFiles = [...assets.map(a => a.to), ...nodes.flatMap(n => n.media.map(m => m.file)), ...pages.map(p => p.file)];
-  if (publishTo) await syncPublic(publicFiles, source, path.resolve(publishTo), project);
+  if (publishTo) await syncPublic(publicFiles, source, path.resolve(publishTo), project, path.join(path.dirname(configFile), '.gallery-state'));
   console.log(`Built ${nodes.length} pages · ${root.count} works`);
   return { pages: pages.map(p => p.file), publicFiles, count: root.count };
 }
 
-export async function fingerprint(project, source) {
+export async function fingerprint(project, source, configFile = path.join(project, 'gallery.json')) {
   const parts = [];
   async function walk(dir, art = false) {
     for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-      if (entry.name.startsWith('.') || entry.isSymbolicLink() || (art && entry.name.startsWith('_'))) continue;
+      if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.isSymbolicLink() || (art && entry.name.startsWith('_'))) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) { parts.push(`dir:${full}`); await walk(full, art); }
       else if (entry.isFile() && (!art || entry.name === 'gallery.json' || entry.name === 'description.txt' || IMAGES.has(path.extname(entry.name).toLowerCase()) || VIDEOS.has(path.extname(entry.name).toLowerCase()))) {
@@ -213,7 +214,7 @@ export async function fingerprint(project, source) {
     }
   }
   await walk(source, true); await walk(path.join(project, 'assets'));
-  const config = path.join(project, 'gallery.json');
+  const config = configFile;
   if (await exists(config)) { const s = await fs.stat(config); parts.push(`${config}:${s.size}:${s.mtimeMs}`); }
   const generator = path.join(project, 'tools', 'build.mjs');
   if (await exists(generator)) { const s = await fs.stat(generator); parts.push(`${generator}:${s.mtimeMs}`); }
@@ -226,11 +227,11 @@ async function main() {
   let watch = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--watch') watch = true;
-    else if (args[i] === '--source' || args[i] === '--publish-to') {
+    else if (args[i] === '--source' || args[i] === '--publish-to' || args[i] === '--config') {
       const flag = args[i]; if (!args[i + 1] || args[i + 1].startsWith('--')) throw new Error(`${flag} needs a path.`);
-      options[flag === '--source' ? 'source' : 'publishTo'] = path.resolve(args[++i]);
+      options[flag === '--source' ? 'source' : flag === '--config' ? 'configFile' : 'publishTo'] = path.resolve(args[++i]);
     } else if (args[i] === '--help') {
-      console.log('node tools/build.mjs [--watch] [--source PATH] [--publish-to PATH]\nRebuilds every gallery index. --watch polls once a second and waits for changes to settle.\n--publish-to mirrors only media, generated pages and assets to a dedicated public folder.'); return;
+      console.log('art-gallery [--watch] [--source PATH] [--config FILE] [--publish-to PATH]\nRebuilds index.html in the source root and each collection, with shared assets in _gallery/.\n--config selects site settings independently from the installed engine.\n--watch polls once a second and waits for changes to settle.\n--publish-to mirrors only media, generated pages and assets to a dedicated public folder.'); return;
     } else throw new Error(`Unknown option: ${args[i]}`);
   }
   if (!watch) { await build(options); return; }
@@ -241,7 +242,7 @@ async function main() {
     if (busy) return;
     busy = true;
     try {
-      const current = await fingerprint(PROJECT, options.source);
+      const current = await fingerprint(PROJECT, options.source, options.configFile);
       if (current === candidate && current !== built) {
         try { await build(options); built = current; }
         catch (error) { console.error(`Build failed: ${error.message}\nFix the source and save again; the watcher is still running.`); built = current; }

@@ -1,5 +1,38 @@
 # Elsewhere — a folder-based art gallery
 
+## Use the reader as a dependency
+
+Your artwork repository is the top-level gallery. This repository provides the generator and reader assets; it does not depend on your artwork repository. A Git submodule is not required. The npm package includes only the generator, preview server, reader assets and documentation, without demo artwork, tests or Windows launchers.
+
+For a ready-made example of this arrangement, clone [nibage/art](https://github.com/nibage/art) (access required). Its `index.html` and `_gallery/` assets are committed at the root beside the collection folders. Open `index.html` immediately; no installation or build is needed for viewing.
+
+Keep optional development tooling in a hidden `.gallery/` directory. From the artwork repository root:
+
+```powershell
+npm --prefix .gallery ci
+npm --prefix .gallery run build
+npm --prefix .gallery run watch
+npm --prefix .gallery run preview
+```
+
+In that directory, `package.json` declares this engine as a Git-pinned development dependency and uses these scripts:
+
+```json
+{
+  "scripts": {
+    "build": "art-gallery --source .. --config gallery.json",
+    "watch": "art-gallery --source .. --config gallery.json --watch",
+    "preview": "art-gallery-preview --source .."
+  }
+}
+```
+
+The engine's `--source` selects the actual gallery root. `--config` selects site settings independently from the installed engine; publication state is stored next to that config. Hidden directories and `node_modules` are ignored by scanning and watching. Generated pages always sit in the selected source root and each collection, with shared assets in its `_gallery/` directory.
+
+After adding images or folders, rebuild and commit the resulting pages/assets in the artwork repository. A new clone is then ready to open or host. The site has no runtime dependency on Node.js or the engine package. For a runtime-only export, append `--publish-to PATH` to the build command; source prompts, tooling, settings and Git files are excluded.
+
+The sections below describe the standalone reader checkout and its bundled demo.
+
 A complete dark gallery for static hosting. The example contains three generated artworks and a short MP4 camera study, with an introduction, a generated collection index, and individual gallery pages. All images, fonts, CSS and JavaScript are local. No CDN, account, database, npm install, or network request is needed to view it.
 
 ## Work from the repository

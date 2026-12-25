@@ -1,10 +1,15 @@
 {
   "name": "elsewhere-art-gallery",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "A portable folder-based art gallery for static hosting",
   "engines": { "node": ">=18" },
+  "bin": {
+    "art-gallery": "tools/build.mjs",
+    "art-gallery-preview": "tools/preview.mjs"
+  },
+  "files": ["tools/", "assets/", "LICENSE"],
   "scripts": {
     "build": "node tools/build.mjs",
     "watch": "node tools/build.mjs --watch",
