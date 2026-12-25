@@ -1,0 +1,4 @@
+[submodule "art"]
+	path = art
+	url = https://github.com/nibage/art.git
+	branch = main

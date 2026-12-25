@@ -4,11 +4,15 @@
   "private": true,
   "type": "module",
   "description": "A portable folder-based art gallery for static hosting",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "node tools/build.mjs",
     "watch": "node tools/build.mjs --watch",
     "preview": "node tools/preview.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "art:init": "git submodule update --init --recursive",
+    "art:update": "git submodule update --init --remote -- art && node art/_tools/validate.mjs && node tools/build.mjs"
   }
 }

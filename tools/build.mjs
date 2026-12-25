@@ -178,6 +178,12 @@ async function syncPublic(files, source, destination, project) {
 
 export async function build({ project = PROJECT, source = path.join(project, 'art'), publishTo } = {}) {
   project = path.resolve(project); source = path.resolve(source);
+  const modules = path.join(project, '.gitmodules');
+  if (source === path.join(project, 'art') && await exists(modules)
+      && /^\s*path\s*=\s*art\s*$/m.test(await fs.readFile(modules, 'utf8'))
+      && !await exists(path.join(source, '.git'))) {
+    throw new Error('Artwork submodule is not initialized. Run git submodule update --init --recursive (access to nibage/art is required).');
+  }
   const rootStat = await fs.lstat(source);
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new Error('Source must be a real directory, not a symlink.');
   const settings = { title: 'Elsewhere', eyebrow: 'An art journal', headline: 'A study in elsewhere.', introduction: 'A collection of images and moving pictures.', footer: 'An ongoing collection of imagined places.', language: 'en', ...validateConfig(await readJSON(path.join(project, 'gallery.json')), 'gallery.json') };

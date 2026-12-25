@@ -1,151 +1,124 @@
-# Elsewhere — a folder-based art gallery
+# Art gallery
 
-A complete dark gallery for static hosting. The example contains three generated artworks and a short MP4 camera study, with an introduction, a generated collection index, and individual gallery pages. All images, fonts, CSS and JavaScript are local. No CDN, account, database, npm install, or network request is needed to view it.
+A portable folder-based gallery for static hosting. The reader lives in [nibage/art-gallery](https://github.com/nibage/art-gallery); original images and prompt records live in the separate private [nibage/art](https://github.com/nibage/art) repository, pinned as a Git submodule at `art/`.
 
-## Work from the repository
-
-The project lives at [nibage/art-gallery](https://github.com/nibage/art-gallery). Clone it once:
+## Get started
 
 ```powershell
-git clone https://github.com/nibage/art-gallery.git
+git clone --recurse-submodules https://github.com/nibage/art-gallery.git
 cd art-gallery
-node tools/build.mjs --watch
+node art/_tools/validate.mjs
+node tools/build.mjs
+node tools/preview.mjs
 ```
 
-Edit the artwork, descriptions, metadata and `assets/` in this checkout. Before committing, run `node tools/build.mjs` and `node --test`. Commit both the editable source and the generated `art` pages/assets so a fresh clone is ready to copy to pCloud. Edit styles in `assets/style.css`; `art/_gallery/style.css` is regenerated from it.
+While this integration is under review, add `--branch codex/art-library` to the clone command. Access to the private artwork repository is needed only for Git operations. The build needs Node.js 18 or later. No npm installation, database, CDN or runtime credentials are required.
 
-## Try the ready-built example
+Open [the local preview](http://127.0.0.1:4173), or open `art/index.html` directly after building. Viewing the exported site only requires a browser. Root-level `gallery.json` controls the site's introduction and footer; edit styles in `assets/style.css`.
 
-1. Open `art/index.html` in your browser. It also works directly from your disk.
-2. Copy the **entire `art` folder**, including `_gallery` and every subfolder, into your pCloud **Public Folder**.
-3. In pCloud, get the **direct link** for the uploaded `art` folder or its `index.html`. Open that link to see the site. An ordinary pCloud shared link opens pCloud's sharing interface instead.
+For an existing checkout:
 
-pCloud documents static HTML hosting in its [Public Folder guide](https://help.pcloud.com/article/public-folder). It requires an enabled Public Folder, which pCloud currently includes with Premium and Business plans. This project has been checked locally; it has not been uploaded to or tested against your pCloud account.
+```powershell
+git submodule update --init --recursive
+node tools/build.mjs
+```
 
-## Add your own art
+A missing submodule produces initialization instructions instead of an empty gallery. The prior demo images remain available in Git history; `sample-art-prompts.json` documents those historical sample assets and is not used by the current library.
 
-Keep the whole project on your computer or in your Git repository. Put your artwork in `art`, arranged however you like:
+## Library structure
 
 ```text
 art-gallery/
-  gallery.json                  ← site name, introduction and footer
-  BUILD.cmd                     ← rebuild once on Windows
-  WATCH.cmd                     ← rebuild automatically on Windows
-  PREVIEW.cmd                   ← optional local web server
-  tools/                        ← dependency-free Node.js generator
-  assets/                       ← editable styles, viewer script and fonts
-  art/                          ← copy this folder to pCloud
-    index.html                  ← generated introduction and contents
-    _gallery/                   ← generated copy of shared assets
-    landscape/
-      index.html                ← generated gallery
-      gallery.json              ← optional folder title / introduction
-      description.txt           ← captions you edit
-      my landscape.jpg
-      timelapse.mp4
-    futuristic/
-      ...
-    concept art/
-      ...
+  .gitmodules               # pins the artwork dependency to a commit
+  gallery.json              # site text
+  assets/                   # editable reader design and fonts
+  tools/                    # dependency-free Node.js generator
+  art/                      # separate nibage/art Git repository
+    2026_03_kyrgyz_meadows/
+      01-wildflowers-and-mountain-path.webp
+      gallery.json          # collection title, order, introduction, cover
+      description.txt       # captions
+      prompts.md            # prompt, tool, dates, uncertainty
+      metadata.json         # structured image provenance
+    2026_04_northern_landscapes/
+    ...
+    _provenance/             # original transcript and import audit
+    _tools/                  # library integrity check
+    index.html               # generated, ignored by the library Git repo
+    _gallery/                # generated reader assets, also ignored
 ```
 
-Folders can be nested to any depth. Every folder gets its own index page. Empty folders get a friendly empty state. Root-level images are also supported. Images and videos are shown centered, one below another, with descriptions beneath them. Image proportions are preserved. Clicking an image opens a viewer; use Escape to close and the left/right arrow keys to move between still images.
+Edit artworks and their descriptions inside the submodule. Commit/push those changes from `art/`, then commit the updated `art` pointer from this reader repository. Reader code/design and image history remain independently versioned.
 
-Supported images: JPG/JPEG, PNG, WebP, AVIF, GIF. Supported video containers: MP4/M4V, WebM, OGV. Browser codec support still applies; MP4 with H.264 video and AAC audio is a practical choice. MOV, HEIC, TIFF and other formats should be converted first. Original media is served unchanged; the builder does not resize or transcode your files.
+To fetch the latest library main branch, validate it and rebuild, run `UPDATE-ART.cmd` (or `npm run art:update`). This updates the local submodule pointer without committing it. Review the update and run `git add art` followed by a commit in the reader to pin that version. A fresh clone normally uses the pinned commit, not a moving branch tip.
 
-Folder/file names can contain spaces, accents, `#`, and `&`. Links are URL-encoded. Files and folders starting with `.` or `_`, and symbolic links, are skipped. This keeps `.git`, `_drafts`, and generated assets out of the collection scan. Only supported media becomes gallery content. Files are naturally sorted (`2` before `10`); use numeric prefixes to control order.
+The submodule is normally checked out at a detached commit. Before editing the library, use `git -C art switch main` and `git -C art pull --ff-only`. Make sure existing local changes are committed before switching or updating.
 
-## Edit descriptions
+## Add collections and captions
 
-Create a UTF-8 `description.txt` in each folder:
+New folders appear automatically after rebuilding. They may be nested to any depth; root-level images also work. Names are naturally sorted, so numeric filename prefixes control display order. Files/folders beginning with `.` or `_` and symbolic links are skipped. The scanner displays only supported media, so prompts and provenance do not become gallery items.
+
+Supported still formats: JPG/JPEG, PNG, WebP, AVIF, GIF. Supported video containers: MP4/M4V, WebM, OGV; browser codec support applies. Media is copied unchanged. Images retain their proportions and open in a keyboard-accessible viewer. Videos use native controls, with no autoplay.
+
+Optional collection `gallery.json`:
+
+```json
+{
+  "title": "Kyrgyz meadows",
+  "introduction": "Wildflowers and distant peaks.",
+  "order": 1,
+  "cover": "01-wildflowers-and-mountain-path.webp"
+}
+```
+
+The cover must name media in the same folder. Without one, the first available image is selected. `description.txt` uses quoted exact filenames, separated by a blank line:
 
 ```text
-"my landscape.jpg"
-A quiet lake just before sunrise.
-A description can continue on the next line.
+"01-wildflowers-and-mountain-path.webp"
+Wildflowers beside a narrow mountain path.
+A caption can continue on another line.
 
-"timelapse.mp4"
-Clouds drifting over the valley.
+"02-path-below-the-ridge.webp"
+Light above the valley.
 ```
 
-Use straight double quotes around the **exact filename, including the extension**. Separate entries with an empty line. Captions are plain text, with single line breaks preserved. HTML is displayed as text. Missing descriptions are allowed. Duplicate entries or unquoted filenames produce a useful error and keep the previous generated pages in place. Descriptions for missing media generate a warning.
+Captions are plain text. Malformed or repeated entries stop the build while preserving the previous pages; references to missing media produce a warning. Titles are derived from filenames. Keep full prompts, AI tool/model, known generation dates and uncertainty in `prompts.md` and `metadata.json`; see the library README for its catalogue and validation workflow.
 
-## Rebuild and watch
-
-Building requires [Node.js](https://nodejs.org/en/download), version 18 or later; a current supported LTS release is recommended. Viewing the prebuilt example requires only a browser.
-
-On Windows, double-click `BUILD.cmd` to rebuild once or `WATCH.cmd` to watch for changes. No npm packages need installing. In a terminal, from this project folder:
+## Build, watch and export
 
 ```powershell
 node tools/build.mjs
 node tools/build.mjs --watch
+node tools/build.mjs --source "C:\My art repository" --watch
 ```
 
-The watcher checks about once a second and waits for two unchanged snapshots before building. It notices new/renamed/removed media and folders, and changes to descriptions, metadata and assets. Keep its window open. After a build, refresh your browser. For very large files, finish copying before saving metadata; stability checks cannot guarantee a file is complete if a copy operation pauses for more than a second. Restart the watcher after changing the generator itself.
+Windows launchers: `BUILD.cmd`, `WATCH.cmd`, `PREVIEW.cmd`. The watcher waits for two stable snapshots before building and notices new media, folders, captions, configuration and reader assets. Keep it open and refresh your browser after updates. Restart it after editing generator code.
 
-To use an existing Git-managed art directory elsewhere:
+The builder creates `index.html` in every source folder and `_gallery` at the source root. These names are reserved for generated files. Handwritten index pages are never overwritten. Generated pages/assets are ignored by the artwork repository; rebuild after cloning or updating it.
+
+Export to a dedicated, initially empty local destination:
 
 ```powershell
-node tools/build.mjs --source "C:\My art repository\art" --watch
+node tools/build.mjs --publish-to "C:\path\to\art-site"
 ```
 
-The builder creates `index.html` in every source folder and `_gallery` at the source root. Those names are reserved for generated files. It refuses to replace hand-written index pages: rename any existing page before using the generator. The source tree is yours to commit; this project does not run Git commands automatically.
+The export contains only media, generated HTML and shared assets. Git files, prompt records, source metadata, audit records and validation tools are excluded. Copy that export to an enabled pCloud Public Folder and use its direct `index.html` link. The deployed output is a self-contained static site.
 
-## Automatically copy updates to pCloud
-
-With pCloud Drive or a pCloud-synced local directory, point the watcher at a **dedicated, initially empty destination**:
+To sync directly through pCloud Drive, use a dedicated new folder:
 
 ```powershell
-node tools/build.mjs --watch --publish-to "P:\Public Folder\art"
+node tools/build.mjs --watch --publish-to "P:\Public Folder\my-art"
 ```
 
-Replace that path with the actual location on your computer. You can also pass those arguments to the Windows launcher:
+That destination becomes public through pCloud. The command refuses initial collisions with unmanaged files and removes obsolete files only if an earlier run published them. Local `.gallery-state/` records managed paths; retain it on this computer. The destination must be separate from the source/project. Do not copy the whole Git submodule into Public Folder because it contains private provenance and Git metadata. There is no automatic process running on pCloud; watching and building run locally.
+
+## Checks and credits
 
 ```powershell
-.\WATCH.cmd --publish-to "P:\Public Folder\art"
+node art/_tools/validate.mjs
+node --test
 ```
 
-The watcher rebuilds locally and copies media, generated HTML and shared assets into that destination. pCloud handles uploading them. Description files, metadata, Git files and unrelated files are excluded from this automatic copy. On later builds it removes obsolete files **only when a previous run of this project published them**. Unrelated destination files are left alone. A first build refuses collisions with existing unmanaged files; choose a new empty destination if you already copied the demo there manually.
+The reader tests cover nested folders, escaping, captions, natural updates, the watcher, publication safety and uninitialized artwork checkouts. Library validation checks image hashes, duplicate/source accounting, covers and prompt references.
 
-The local `.gallery-state` directory records which files were published. Keep it on this computer and outside Git. If it is lost, the tool cannot safely take over an existing populated destination; use a new empty one. The destination cannot overlap your source. Use one watcher per destination.
-
-Automatic regeneration runs **on your computer while the watcher is open**, not on pCloud's static host. If you upload through the website instead, run `BUILD.cmd` and copy the updated `art` folder yourself. When manually copying, remove old renamed/deleted files on pCloud too. Everything copied into Public Folder is public, including description/config files if you copy the source `art` tree manually. Use `--publish-to` for a media-and-pages-only export.
-
-## Customize the text and appearance
-
-Edit the project-root `gallery.json` to change the site title, eyebrow, headline, introduction, footer text, and HTML language. Edit `assets/style.css` to change colors, typography or layout; rebuild afterwards.
-
-Each artwork folder can have an optional `gallery.json`:
-
-```json
-{
-  "title": "Landscape",
-  "introduction": "Quiet horizons and changing light.",
-  "order": 1,
-  "cover": "my landscape.jpg"
-}
-```
-
-`order` sorts sibling folders numerically, then alphabetically. Folders without an order use zero. `cover` must name a supported media file in that same folder. Otherwise, the first image is chosen automatically, then the first video, then a cover from a nested folder. **Remove or update `cover` if you delete the file it names.** Work titles are derived from filenames (`01-stillwater.jpg` becomes “Stillwater”).
-
-## Preview and checks
-
-Double-click `PREVIEW.cmd` or run:
-
-```powershell
-node tools/preview.mjs
-```
-
-Open [the local preview](http://127.0.0.1:4173). It serves only the `art` directory on your computer's loopback interface. Refresh after rebuilding. Ctrl+C stops it. It is an optional development tool; pCloud does not need it. Double-clicking `art/index.html` also works, although some browsers apply extra restrictions to local video files.
-
-Run the generator's tests with `node --test`. They exercise nested folders, captions, escaping, encoded filenames, video markup, automatic rebuilding, publication updates/removals and overwrite protection.
-
-The gallery is responsive, respects reduced-motion settings, and supports keyboard navigation. Basic page navigation, artwork and captions remain usable with JavaScript disabled; only the image viewer enhancement needs JavaScript. Videos use native controls, with no autoplay.
-
-## Credits and sample assets
-
-The three example artworks were created with the built-in image generation tool for this demo. Their exact prompts are in `sample-art-prompts.json`. The MP4 is a six-second camera movement made from the landscape image. Replace these examples with your art whenever ready.
-
-Typography: [Cormorant Garamond](https://github.com/google/fonts/tree/main/ofl/cormorantgaramond) and [DM Sans](https://github.com/google/fonts/tree/main/ofl/dmsans), self-hosted under the SIL Open Font License. The original license texts are included alongside the font files and copied with the site. Font files were downloaded from the Google Fonts repository.
-
-The project code is provided under the MIT license in `LICENSE` (fonts retain their own licenses).
+Reader code is MIT-licensed under `LICENSE`. Cormorant Garamond and DM Sans are bundled under the SIL Open Font License with their license files. The reader license does not license the separate artwork library.

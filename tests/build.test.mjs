@@ -29,6 +29,16 @@ test('description blocks support UTF-8, CRLF, multiline text and blank lines', (
   assert.equal(parseDescriptions('').size, 0);
 });
 
+test('a checkout without the artwork submodule gives actionable initialization instructions', async t => {
+  const options = await fixture(t);
+  await fs.writeFile(path.join(options.project, '.gitmodules'), '[submodule "art"]\n\tpath = art\n\turl = https://github.com/nibage/art.git\n');
+  await assert.rejects(build(options), /git submodule update --init --recursive/);
+  // An external source directory remains usable without initializing the submodule.
+  const external = path.join(options.base, 'external-art');
+  await write(external, 'one.jpg');
+  assert.equal((await build({ ...options, source: external })).count, 1);
+});
+
 test('malformed or duplicate descriptions are rejected with an actionable error', () => {
   assert.throws(() => parseDescriptions('image.jpg\nDescription'), /quoted filename/);
   assert.throws(() => parseDescriptions('"../image.jpg"\nDescription'), /quoted filename/);
